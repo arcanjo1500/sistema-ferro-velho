@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Pesagem & Romaneio - Depósito de Sucatas</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        },
+                        industrial: {
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Thermal Printing specific rules */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-thermal-receipt, #printable-thermal-receipt * {
+                visibility: visible;
+            }
+            #printable-thermal-receipt {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: white !important;
+                color: black !important;
+                box-shadow: none !important;
+            }
+            @page {
+                margin: 0;
+                size: auto;
+            }
+        }
+
+        .thermal-font {
+            font-family: 'JetBrains Mono', 'Courier New', Courier, monospace;
+        }
+
+        /* Touch scale keypad hover state */
+        .key-btn:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Top Header -->
+    <header class="bg-slate-900 text-white shadow-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-brand-600 text-white p-2.5 rounded-xl shadow-lg flex items-center justify-center">
+                    <i class="fa-solid fa-recycle text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-wide text-white" id="header-company-name">Sucata Express</h1>
+                    <p class="text-xs text-slate-400">Sistema de Pesagem & Romaneios</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <button onclick="openMaterialsManagement()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700 relative">
+                    <i id="materials-btn-icon" class="fa-solid fa-lock text-amber-400"></i>
+                    <span class="hidden sm:inline">Preços &</span> Materiais
+                    <span id="admin-status-badge" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-slate-900" title="Sessão Administrador Ativa"></span>
+                </button>
+
+                <button onclick="openModal('history-modal')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                    <span class="hidden sm:inline">Histórico</span>
+                </button>
+
+                <button onclick="openModal('settings-modal')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Configurações da Impressora">
+                    <i class="fa-solid fa-print text-blue-400"></i>
+                    <span class="hidden sm:inline">Impressora</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Body -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT COLUMN: Entry Form & Material Grid (7 cols) -->
+        <section class="lg:col-span-7 flex flex-col gap-5">
+            
+            <!-- Quick Material Selection Panel -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                        <i class="fa-solid fa-hand-pointer text-brand-600"></i> 1. Selecione o Material
+                    </h2>
+                    <span class="text-xs text-slate-400" id="materials-count-badge">0 materiais</span>
+                </div>
+
+                <!-- Material Cards Grid -->
+                <div id="materials-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto p-1">
+                    <!-- Dynamic material buttons injected by JS -->
+                </div>
+            </div>
+
+            <!-- Weight Entry & Calculator Panel -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                            <i class="fa-solid fa-weight-scale text-brand-600"></i> 2. Digite a Pesagem (kg)
+                        </h2>
+                        <!-- Gross / Tare Toggle -->
+                        <button type="button" onclick="toggleTareMode()" id="tare-toggle-btn" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition border border-slate-300">
+                            <i class="fa-solid fa-calculator"></i> Descontar Tara (Caixa/Bag)
+                        </button>
+                    </div>
+
+                    <!-- Selected Material Preview Header -->
+                    <div id="selected-material-banner" class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-lg" id="selected-material-icon">
+                                <i class="fa-solid fa-cube"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-base" id="selected-material-name">Nenhum Material Selecionado</h3>
+                                <p class="text-xs text-slate-500" id="selected-material-price">Selecione um item acima para iniciar</p>
+                            </div>
+                        </div>
+                        <span class="text-xs font-semibold px-2.5 py-1 bg-slate-200 text-slate-700 rounded-md" id="selected-material-code">--</span>
+                    </div>
+
+                    <!-- Standard Weight Mode vs Tare Mode Input -->
+                    <div id="standard-weight-container" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Peso Bruto Registrado (Kg)</label>
+                            <div class="relative">
+                                <input type="number" id="weight-input" step="0.01" min="0" placeholder="0.00" 
+                                    class="w-full text-3xl font-mono font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 focus:border-brand-600 focus:bg-white rounded-xl py-3 px-4 outline-none transition shadow-inner pr-16"
+                                    onkeydown="if(event.key==='Enter') addItemToTicket()">
+                                <span class="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-lg">KG</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tare Calculation Box (Hidden by default) -->
+                    <div id="tare-weight-container" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3 bg-amber-50/60 border border-amber-200 p-3 rounded-xl">
+                        <div>
+                            <label class="block text-xs font-semibold text-amber-800 mb-1">Peso Bruto (Kg)</label>
+                            <input type="number" id="gross-weight-input" step="0.01" min="0" placeholder="0.0" oninput="calculateNetWeight()"
+                                class="w-full text-lg font-mono font-bold text-slate-800 bg-white border border-amber-300 rounded-lg p-2 outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-amber-800 mb-1">Tara / Recipiente (Kg)</label>
+                            <input type="number" id="tare-weight-input" step="0.01" min="0" placeholder="0.0" oninput="calculateNetWeight()"
+                                class="w-full text-lg font-mono font-bold text-slate-800 bg-white border border-amber-300 rounded-lg p-2 outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-amber-800 mb-1">Peso Líquido (Kg)</label>
+                            <div id="net-weight-display" class="w-full text-lg font-mono font-bold text-brand-700 bg-amber-100/80 border border-amber-300 rounded-lg p-2 text-center">
+                                0.00 Kg
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Touch Numpad / Fast Weight Buttons -->
+                    <div class="mt-4 pt-3 border-t border-slate-100">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-2">Atalhos de Entrada Rápida</span>
+                        <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                            <button onclick="appendWeightNumber(1)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">1</button>
+                            <button onclick="appendWeightNumber(2)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">2</button>
+                            <button onclick="appendWeightNumber(3)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">3</button>
+                            <button onclick="appendWeightNumber(4)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">4</button>
+                            <button onclick="appendWeightNumber(5)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">5</button>
+                            <button onclick="appendWeightNumber(6)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">6</button>
+                            <button onclick="appendWeightNumber(7)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">7</button>
+                            <button onclick="appendWeightNumber(8)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">8</button>
+                            <button onclick="appendWeightNumber(9)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">9</button>
+                            <button onclick="appendWeightNumber(0)" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">0</button>
+                            <button onclick="appendWeightNumber('.')" class="key-btn bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 rounded-lg text-sm border border-slate-200">,</button>
+                            <button onclick="clearWeightInput()" class="key-btn bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold py-2 rounded-lg text-xs border border-rose-200 col-span-2">Limpar</button>
+                            <button onclick="addPresetWeight(10)" class="key-btn bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-2 rounded-lg text-xs border border-blue-200">+10kg</button>
+                            <button onclick="addPresetWeight(50)" class="key-btn bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-2 rounded-lg text-xs border border-blue-200">+50kg</button>
+                            <button onclick="addPresetWeight(100)" class="key-btn bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-2 rounded-lg text-xs border border-blue-200">+100kg</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Add to Ticket Button -->
+                <button onclick="addItemToTicket()" class="w-full mt-6 bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 px-4 rounded-xl text-base shadow-lg shadow-brand-600/30 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-xl"></i>
+                    Adicionar Peso à Lista (ENTER)
+                </button>
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Current Ticket / Romaneio Summary (5 cols) -->
+        <section class="lg:col-span-5 flex flex-col gap-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                <div>
+                    <!-- Ticket Header / Metadata -->
+                    <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="p-2 bg-slate-100 text-slate-700 rounded-lg">
+                                <i class="fa-solid fa-receipt"></i>
+                            </span>
+                            <div>
+                                <h2 class="font-bold text-slate-800 text-base leading-tight">Ticket Atual / Romaneio</h2>
+                                <p class="text-xs text-slate-400" id="current-ticket-datetime">Data e Hora...</p>
+                            </div>
+                        </div>
+                        <button onclick="clearCurrentTicket()" class="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-md transition font-medium">
+                            <i class="fa-solid fa-trash-can"></i> Limpar
+                        </button>
+                    </div>
+
+                    <!-- Operation Type & Supplier Inputs -->
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Tipo da Operação</label>
+                            <select id="ticket-type" class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:border-brand-600">
+                                <option value="COMPRA">COMPRA (Entrada)</option>
+                                <option value="VENDA">VENDA (Saída)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Placa / Veículo</label>
+                            <input type="text" id="client-vehicle" placeholder="Ex: ABC-1234" class="w-full text-xs uppercase bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:border-brand-600">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Fornecedor / Cliente</label>
+                        <input type="text" id="client-name" placeholder="Nome do Cliente/Fornecedor (Opcional)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:border-brand-600">
+                    </div>
+
+                    <!-- Items Table -->
+                    <div class="overflow-x-auto max-h-[280px] overflow-y-auto rounded-xl border border-slate-200 mb-4">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold sticky top-0">
+                                <tr>
+                                    <th class="p-2.5">Material</th>
+                                    <th class="p-2.5 text-right">Peso</th>
+                                    <th class="p-2.5 text-right">R$/kg</th>
+                                    <th class="p-2.5 text-right">Total</th>
+                                    <th class="p-2.5 text-center"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="ticket-items-table-body" class="divide-y divide-slate-100 font-mono">
+                                <!-- Dynamic rows injected here -->
+                            </tbody>
+                        </table>
+                        <div id="empty-ticket-msg" class="p-8 text-center text-slate-400">
+                            <i class="fa-solid fa-scale-unbalanced text-3xl mb-2 text-slate-300"></i>
+                            <p class="text-xs">Nenhum item adicionado à lista ainda.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ticket Financial Totals Card -->
+                <div class="bg-slate-900 text-white p-4 rounded-xl shadow-lg space-y-3">
+                    <div class="flex justify-between items-center text-slate-300 text-xs border-b border-slate-800 pb-2">
+                        <span>Total de Itens: <b id="total-items-count" class="text-white">0</b></span>
+                        <span>Peso Total: <b id="total-weight-sum" class="text-white font-mono">0.00 Kg</b></span>
+                    </div>
+
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Valor Total Pagar/Receber</span>
+                        <span class="text-2xl font-bold font-mono text-brand-400" id="total-price-sum">R$ 0,00</span>
+                    </div>
+
+                    <!-- Action Buttons: Print & Save -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <button onclick="previewAndPrintTicket()" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold py-2.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-md">
+                            <i class="fa-solid fa-print"></i>
+                            Imprimir Recibo Térmico
+                        </button>
+                        <button onclick="saveAndFinalizeTicket()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold py-2.5 px-3 rounded-lg text-xs transition border border-slate-700 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-check-circle text-brand-400"></i>
+                            Salvar & Concluir
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL 1: CADASTRO DE MATERIAIS & PREÇOS -->
+    <div id="materials-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <span class="p-2 bg-brand-100 text-brand-700 rounded-lg">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                    </span>
+                    <h3 class="font-bold text-slate-800 text-lg">Gerenciador de Materiais e Preços</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="lockAdminSession()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-800 px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1" title="Bloquear acesso restrito">
+                        <i class="fa-solid fa-lock"></i> Bloquear
+                    </button>
+                    <button onclick="closeModal('materials-modal')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Content Body -->
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-5">
+                <!-- Add New Material Form -->
+                <form id="add-material-form" onsubmit="handleAddMaterial(event)" class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-5">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Material</label>
+                        <input type="text" id="new-material-name" required placeholder="Ex: Cobre Mel, Alumínio Latinha" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Preço por Kg (R$)</label>
+                        <input type="number" id="new-material-price" step="0.01" min="0" required placeholder="0.00" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600 font-mono">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Cadastrar
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Registered Materials Table -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Materiais Cadastrados</h4>
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
+                                <tr>
+                                    <th class="p-3">Item / Material</th>
+                                    <th class="p-3 text-right">Preço Atual (R$/Kg)</th>
+                                    <th class="p-3 text-center">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="materials-management-table" class="divide-y divide-slate-100">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+                <button onclick="closeModal('materials-modal')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2 rounded-lg text-xs">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: HISTÓRICO DE TICKETS -->
+    <div id="history-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <span class="p-2 bg-amber-100 text-amber-700 rounded-lg">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                    </span>
+                    <h3 class="font-bold text-slate-800 text-lg">Histórico de Romaneios Gravados</h3>
+                </div>
+                <button onclick="closeModal('history-modal')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+                <div class="border border-slate-200 rounded-xl overflow-hidden">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
+                            <tr>
+                                <th class="p-3">Código</th>
+                                <th class="p-3">Data/Hora</th>
+                                <th class="p-3">Cliente / Veículo</th>
+                                <th class="p-3 text-center">Tipo</th>
+                                <th class="p-3 text-right">Peso Total</th>
+                                <th class="p-3 text-right">Valor Total</th>
+                                <th class="p-3 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tickets-table" class="divide-y divide-slate-100 font-mono">
+                            <!-- Dynamic history -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="empty-history-msg" class="p-8 text-center text-slate-400">
+                    Nenhum comprovante salvo até o momento.
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-between items-center">
+                <button onclick="clearAllHistory()" class="text-rose-600 hover:text-rose-700 text-xs font-semibold">
+                    <i class="fa-solid fa-trash"></i> Apagar Todo o Histórico
+                </button>
+                <button onclick="closeModal('history-modal')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2 rounded-lg text-xs">
+                    Fechar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: CONFIGURAÇÕES DE IMPRESSORA TÉRMICA -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <span class="p-2 bg-blue-100 text-blue-700 rounded-lg">
+                        <i class="fa-solid fa-print"></i>
+                    </span>
+                    <h3 class="font-bold text-slate-800 text-lg">Configurações do Comprovante</h3>
+                </div>
+                <button onclick="closeModal('settings-modal')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveSettings(event)" class="p-4 sm:p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da Empresa / Depósito</label>
+                    <input type="text" id="setting-company-name" required class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Endereço / Telefone / CNPJ</label>
+                    <input type="text" id="setting-company-info" placeholder="Rua Exemplo, 123 - Tel: (16) 99999-9999" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Largura do Papel Térmico</label>
+                    <select id="setting-paper-width" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                        <option value="58mm">58mm (Bobina Estreita Padrao)</option>
+                        <option value="80mm">80mm (Bobina Larga Não Fiscal)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Mensagem do Rodapé</label>
+                    <input type="text" id="setting-footer-msg" placeholder="Obrigado pela preferência!" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Senha / PIN do Administrador</label>
+                    <input type="password" id="setting-admin-pin" placeholder="Padrão: 1234" maxlength="10" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600 font-mono">
+                    <p class="text-[10px] text-slate-400 mt-1">Senha para desbloquear o cadastro de materiais e edição de preços.</p>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('settings-modal')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2 rounded-lg text-xs">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-xs shadow">
+                        Salvar Configurações
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE AUTENTICAÇÃO DE ADMINISTRADOR -->
+    <div id="auth-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+            <div class="p-4 border-b border-slate-100 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="p-2 bg-amber-500/20 text-amber-400 rounded-lg">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </span>
+                    <div>
+                        <h3 class="font-bold text-sm leading-tight">Acesso Restrito</h3>
+                        <p class="text-[10px] text-slate-400">Autenticação de Gerência</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('auth-modal')" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleAdminAuth(event)" class="p-5 space-y-4">
+                <div class="text-center">
+                    <p class="text-xs text-slate-600 mb-3 font-medium">Digite a Senha/PIN do Gerente para alterar materiais e preços:</p>
+                    <div class="relative max-w-[200px] mx-auto">
+                        <input type="password" id="auth-pin-input" maxlength="10" autocomplete="off" placeholder="••••" required
+                            class="w-full text-center text-2xl font-mono tracking-widest bg-slate-100 border-2 border-slate-300 focus:border-brand-600 rounded-xl py-2 px-3 outline-none">
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">Senha padrão inicial: <strong class="text-slate-600">1234</strong></p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-2">
+                    <button type="button" onclick="closeModal('auth-modal')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs shadow transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-unlock"></i> Entrar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 4: PRÉ-VISUALIZAÇÃO DE IMPRESSÃO -->
+    <div id="print-preview-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-800 text-white">
+                <span class="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-receipt text-brand-400"></i> Prévia do Recibo Térmico
+                </span>
+                <button onclick="closeModal('print-preview-modal')" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Preview Receipt Body -->
+            <div class="p-4 bg-slate-200 overflow-y-auto flex-1 flex justify-center">
+                <!-- THERMAL RECEIPT DISPLAY CONTAINER -->
+                <div id="printable-thermal-receipt" class="bg-white p-4 text-black thermal-font text-xs shadow-md border border-slate-300 w-full" style="max-width: 280mm;">
+                    <!-- Thermal Receipt Content Dynamic Injection -->
+                </div>
+            </div>
+
+            <div class="p-3 bg-slate-100 border-t border-slate-200 flex gap-2">
+                <button onclick="closeModal('print-preview-modal')" class="w-1/2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 rounded-lg text-xs">
+                    Voltar
+                </button>
+                <button onclick="triggerBrowserPrint()" class="w-1/2 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2 rounded-lg text-xs shadow flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-print"></i> Imprimir Agora
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // Default Seed Materials for Scrap Yard
+        const defaultMaterials = [
+            { id: 'mat-1', name: 'Cobre Mel (Nº 1)', price: 38.00, icon: 'fa-bolt' },
+            { id: 'mat-2', name: 'Cobre Misto', price: 34.50, icon: 'fa-wire' },
+            { id: 'mat-3', name: 'Alumínio Perfil', price: 9.50, icon: 'fa-layer-group' },
+            { id: 'mat-4', name: 'Alumínio Latinha', price: 6.80, icon: 'fa-wine-can' },
+            { id: 'mat-5', name: 'Metal / Latão', price: 22.00, icon: 'fa-coins' },
+            { id: 'mat-6', name: 'Bateria Usada', price: 4.80, icon: 'fa-car-battery' },
+            { id: 'mat-7', name: 'Ferro Misto', price: 0.85, icon: 'fa-anchor' },
+            { id: 'mat-8', name: 'Inox 304', price: 7.20, icon: 'fa-shield-halved' },
+            { id: 'mat-9', name: 'Motor Elétrico', price: 3.50, icon: 'fa-gears' },
+            { id: 'mat-10', name: 'Placa Eletrônica', price: 12.00, icon: 'fa-microchip' }
+        ];
+
+        // System State
+        let materials = [];
+        let currentTicket = {
+            id: generateTicketId(),
+            type: 'COMPRA',
+            client: '',
+            vehicle: '',
+            items: [],
+            createdAt: new Date()
+        };
+        let selectedMaterialId = null;
+        let isTareMode = false;
+        let isAdminAuthenticated = false;
+        let settings = {
+            companyName: 'RECICLAGEM & SUCATAS EXPRESS',
+            companyInfo: 'Av. Industrial, 1000 - Tel: (16) 3333-4444',
+            paperWidth: '58mm',
+            footerMsg: 'Obrigado por reciclar conosco!',
+            adminPin: '1234'
+        };
+        let ticketHistory = [];
+
+        // INITIALIZATION
+        window.onload = function() {
+            loadSettings();
+            loadMaterials();
+            loadHistory();
+            updateCurrentDateTime();
+            setInterval(updateCurrentDateTime, 30000);
+
+            renderMaterialsGrid();
+            renderTicket();
+            updateAuthBadge();
+            
+            // Auto select first material if available
+            if (materials.length > 0) {
+                selectMaterial(materials[0].id);
+            }
+        };
+
+        // --- LOCAL STORAGE HELPERS ---
+        function loadSettings() {
+            const saved = localStorage.getItem('sucata_settings');
+            if (saved) {
+                try { settings = { ...settings, ...JSON.parse(saved) }; } catch(e){}
+            }
+            document.getElementById('header-company-name').textContent = settings.companyName;
+            document.getElementById('setting-company-name').value = settings.companyName;
+            document.getElementById('setting-company-info').value = settings.companyInfo;
+            document.getElementById('setting-paper-width').value = settings.paperWidth;
+            document.getElementById('setting-footer-msg').value = settings.footerMsg;
+            document.getElementById('setting-admin-pin').value = settings.adminPin || '1234';
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            settings.companyName = document.getElementById('setting-company-name').value;
+            settings.companyInfo = document.getElementById('setting-company-info').value;
+            settings.paperWidth = document.getElementById('setting-paper-width').value;
+            settings.footerMsg = document.getElementById('setting-footer-msg').value;
+            settings.adminPin = document.getElementById('setting-admin-pin').value.trim() || '1234';
+
+            localStorage.setItem('sucata_settings', JSON.stringify(settings));
+            document.getElementById('header-company-name').textContent = settings.companyName;
+            closeModal('settings-modal');
+            showToast('Configurações e senha salvas com sucesso!', 'success');
+        }
+
+        // --- AUTHENTICATION LOGIC ---
+        function openMaterialsManagement() {
+            if (isAdminAuthenticated) {
+                openModal('materials-modal');
+            } else {
+                document.getElementById('auth-pin-input').value = '';
+                openModal('auth-modal');
+                setTimeout(() => {
+                    document.getElementById('auth-pin-input').focus();
+                }, 150);
+            }
+        }
+
+        function handleAdminAuth(e) {
+            e.preventDefault();
+            const inputPin = document.getElementById('auth-pin-input').value.trim();
+            const correctPin = settings.adminPin || '1234';
+
+            if (inputPin === correctPin) {
+                isAdminAuthenticated = true;
+                closeModal('auth-modal');
+                updateAuthBadge();
+                openModal('materials-modal');
+                showToast('Acesso de administrador liberado!', 'success');
+            } else {
+                showToast('Senha incorreta! Tente novamente.', 'warning');
+                document.getElementById('auth-pin-input').value = '';
+                document.getElementById('auth-pin-input').focus();
+            }
+        }
+
+        function lockAdminSession() {
+            isAdminAuthenticated = false;
+            updateAuthBadge();
+            closeModal('materials-modal');
+            showToast('Sessão de administrador bloqueada.', 'info');
+        }
+
+        function updateAuthBadge() {
+            const btnIcon = document.getElementById('materials-btn-icon');
+            const authBadge = document.getElementById('admin-status-badge');
+            if (btnIcon) {
+                btnIcon.className = isAdminAuthenticated ? "fa-solid fa-lock-open text-brand-500" : "fa-solid fa-lock text-amber-400";
+            }
+            if (authBadge) {
+                if (isAdminAuthenticated) {
+                    authBadge.classList.remove('hidden');
+                } else {
+                    authBadge.classList.add('hidden');
+                }
+            }
+        }
+
+        function loadMaterials() {
+            const saved = localStorage.getItem('sucata_materials');
+            if (saved) {
+                try { materials = JSON.parse(saved); } catch(e){ materials = defaultMaterials; }
+            } else {
+                materials = [...defaultMaterials];
+                saveMaterialsToStorage();
+            }
+        }
+
+        function saveMaterialsToStorage() {
+            localStorage.setItem('sucata_materials', JSON.stringify(materials));
+        }
+
+        function loadHistory() {
+            const saved = localStorage.getItem('sucata_history');
+            if (saved) {
+                try { ticketHistory = JSON.parse(saved); } catch(e){}
+            }
+        }
+
+        function saveHistoryToStorage() {
+            localStorage.setItem('sucata_history', JSON.stringify(ticketHistory));
+        }
+
+        // --- UI RENDERING ---
+        function renderMaterialsGrid() {
+            const grid = document.getElementById('materials-grid');
+            document.getElementById('materials-count-badge').textContent = `${materials.length} cadastrados`;
+            grid.innerHTML = '';
+
+            materials.forEach(mat => {
+                const isSelected = mat.id === selectedMaterialId;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectMaterial(mat.id);
+                btn.className = `p-2.5 rounded-xl border text-left transition flex flex-col justify-between h-20 ${
+                    isSelected 
+                    ? 'bg-brand-50 border-brand-600 ring-2 ring-brand-500/20 text-brand-900 shadow-sm' 
+                    : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                }`;
+
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between w-full">
+                        <span class="font-bold text-xs truncate">${escapeHtml(mat.name)}</span>
+                        <i class="fa-solid ${mat.icon || 'fa-cube'} ${isSelected ? 'text-brand-600' : 'text-slate-400'} text-xs"></i>
+                    </div>
+                    <div class="flex justify-between items-end w-full mt-1">
+                        <span class="text-[10px] text-slate-400 font-medium">Preço/Kg</span>
+                        <span class="font-mono font-bold text-xs ${isSelected ? 'text-brand-700' : 'text-slate-800'}">
+                            R$ ${mat.price.toFixed(2)}
+                        </span>
+                    </div>
+                `;
+                grid.appendChild(btn);
+            });
+
+            renderMaterialsManagementTable();
+        }
+
+        function selectMaterial(id) {
+            selectedMaterialId = id;
+            const mat = materials.find(m => m.id === id);
+            if (!mat) return;
+
+            document.getElementById('selected-material-name').textContent = mat.name;
+            document.getElementById('selected-material-price').textContent = `Preço Cadastrado: R$ ${mat.price.toFixed(2)} / Kg`;
+            document.getElementById('selected-material-code').textContent = `COD: ${mat.id}`;
+
+            renderMaterialsGrid();
+
+            // Focus on weight input for rapid entry
+            if (!isTareMode) {
+                const wInput = document.getElementById('weight-input');
+                wInput.focus();
+                wInput.select();
+            } else {
+                document.getElementById('gross-weight-input').focus();
+            }
+        }
+
+        // --- WEIGHT & ITEM ADDITION LOGIC ---
+        function toggleTareMode() {
+            isTareMode = !isTareMode;
+            const btn = document.getElementById('tare-toggle-btn');
+            const stdContainer = document.getElementById('standard-weight-container');
+            const tareContainer = document.getElementById('tare-weight-container');
+
+            if (isTareMode) {
+                btn.classList.replace('bg-slate-100', 'bg-amber-500');
+                btn.classList.replace('text-slate-600', 'text-white');
+                stdContainer.classList.add('hidden');
+                tareContainer.classList.remove('hidden');
+            } else {
+                btn.classList.replace('bg-amber-500', 'bg-slate-100');
+                btn.classList.replace('text-white', 'text-slate-600');
+                stdContainer.classList.remove('hidden');
+                tareContainer.classList.add('hidden');
+            }
+        }
+
+        function calculateNetWeight() {
+            const gross = parseFloat(document.getElementById('gross-weight-input').value) || 0;
+            const tare = parseFloat(document.getElementById('tare-weight-input').value) || 0;
+            const net = Math.max(0, gross - tare);
+            document.getElementById('net-weight-display').textContent = `${net.toFixed(2)} Kg`;
+            return net;
+        }
+
+        function appendWeightNumber(num) {
+            const input = isTareMode ? document.getElementById('gross-weight-input') : document.getElementById('weight-input');
+            input.value = (input.value || '') + num;
+            if (isTareMode) calculateNetWeight();
+        }
+
+        function clearWeightInput() {
+            document.getElementById('weight-input').value = '';
+            document.getElementById('gross-weight-input').value = '';
+            document.getElementById('tare-weight-input').value = '';
+            calculateNetWeight();
+        }
+
+        function addPresetWeight(amount) {
+            const input = isTareMode ? document.getElementById('gross-weight-input') : document.getElementById('weight-input');
+            const current = parseFloat(input.value) || 0;
+            input.value = (current + amount).toFixed(2);
+            if (isTareMode) calculateNetWeight();
+        }
+
+        function addItemToTicket() {
+            if (!selectedMaterialId) {
+                showToast('Selecione um material primeiro!', 'warning');
+                return;
+            }
+
+            const mat = materials.find(m => m.id === selectedMaterialId);
+            if (!mat) return;
+
+            let weight = 0;
+            if (isTareMode) {
+                weight = calculateNetWeight();
+            } else {
+                weight = parseFloat(document.getElementById('weight-input').value) || 0;
+            }
+
+            if (weight <= 0) {
+                showToast('Informe um peso maior que zero!', 'warning');
+                return;
+            }
+
+            const subtotal = weight * mat.price;
+
+            currentTicket.items.push({
+                id: Date.now(),
+                materialId: mat.id,
+                materialName: mat.name,
+                pricePerKg: mat.price,
+                weight: weight,
+                subtotal: subtotal
+            });
+
+            renderTicket();
+            clearWeightInput();
+            showToast(`${weight.toFixed(2)}kg de ${mat.name} adicionado!`, 'success');
+        }
+
+        function removeItemFromTicket(itemId) {
+            currentTicket.items = currentTicket.items.filter(item => item.id !== itemId);
+            renderTicket();
+        }
+
+        function clearCurrentTicket() {
+            currentTicket.items = [];
+            currentTicket.id = generateTicketId();
+            document.getElementById('client-name').value = '';
+            document.getElementById('client-vehicle').value = '';
+            renderTicket();
+            showToast('Ticket limpo com sucesso!', 'info');
+        }
+
+        function renderTicket() {
+            const tbody = document.getElementById('ticket-items-table-body');
+            const emptyMsg = document.getElementById('empty-ticket-msg');
+            tbody.innerHTML = '';
+
+            if (currentTicket.items.length === 0) {
+                emptyMsg.classList.remove('hidden');
+            } else {
+                emptyMsg.classList.add('hidden');
+                currentTicket.items.forEach((item, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50';
+                    tr.innerHTML = `
+                        <td class="p-2.5 font-sans font-semibold text-slate-800">${escapeHtml(item.materialName)}</td>
+                        <td class="p-2.5 text-right font-bold text-slate-700">${item.weight.toFixed(2)} kg</td>
+                        <td class="p-2.5 text-right text-slate-500">R$ ${item.pricePerKg.toFixed(2)}</td>
+                        <td class="p-2.5 text-right font-bold text-brand-700">R$ ${item.subtotal.toFixed(2)}</td>
+                        <td class="p-2.5 text-center">
+                            <button onclick="removeItemFromTicket(${item.id})" class="text-rose-500 hover:text-rose-700 p-1">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            // Calculations
+            const totalWeight = currentTicket.items.reduce((sum, i) => sum + i.weight, 0);
+            const totalPrice = currentTicket.items.reduce((sum, i) => sum + i.subtotal, 0);
+
+            document.getElementById('total-items-count').textContent = currentTicket.items.length;
+            document.getElementById('total-weight-sum').textContent = `${totalWeight.toFixed(2)} Kg`;
+            document.getElementById('total-price-sum').textContent = formatCurrency(totalPrice);
+        }
+
+        // --- MATERIALS MANAGEMENT (CRUD) ---
+        function renderMaterialsManagementTable() {
+            const tbody = document.getElementById('materials-management-table');
+            tbody.innerHTML = '';
+
+            materials.forEach(mat => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-3 font-semibold text-slate-800">${escapeHtml(mat.name)}</td>
+                    <td class="p-3 text-right font-mono">
+                        <input type="number" step="0.01" value="${mat.price.toFixed(2)}" 
+                            onchange="updateMaterialPrice('${mat.id}', this.value)"
+                            class="w-24 text-right bg-slate-50 border border-slate-300 rounded p-1 font-bold outline-none focus:border-brand-600">
+                    </td>
+                    <td class="p-3 text-center">
+                        <button onclick="deleteMaterial('${mat.id}')" class="text-rose-600 hover:text-rose-800 p-1">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function handleAddMaterial(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-material-name').value.trim();
+            const price = parseFloat(document.getElementById('new-material-price').value) || 0;
+
+            if (!name) return;
+
+            const newMat = {
+                id: 'mat-' + Date.now(),
+                name: name,
+                price: price,
+                icon: 'fa-cube'
+            };
+
+            materials.push(newMat);
+            saveMaterialsToStorage();
+            renderMaterialsGrid();
+
+            document.getElementById('new-material-name').value = '';
+            document.getElementById('new-material-price').value = '';
+            showToast('Material cadastrado com sucesso!', 'success');
+        }
+
+        function updateMaterialPrice(id, newPrice) {
+            const priceVal = parseFloat(newPrice) || 0;
+            const mat = materials.find(m => m.id === id);
+            if (mat) {
+                mat.price = priceVal;
+                saveMaterialsToStorage();
+                renderMaterialsGrid();
+                showToast(`Preço de ${mat.name} atualizado!`, 'info');
+            }
+        }
+
+        function deleteMaterial(id) {
+            materials = materials.filter(m => m.id !== id);
+            saveMaterialsToStorage();
+            renderMaterialsGrid();
+            showToast('Material removido!', 'warning');
+        }
+
+        // --- THERMAL PRINTING LOGIC ---
+        function previewAndPrintTicket() {
+            if (currentTicket.items.length === 0) {
+                showToast('Adicione pelo menos um item para imprimir!', 'warning');
+                return;
+            }
+
+            // Update metadata
+            currentTicket.type = document.getElementById('ticket-type').value;
+            currentTicket.client = document.getElementById('client-name').value || 'Não Informado';
+            currentTicket.vehicle = document.getElementById('client-vehicle').value || '--';
+
+            const receiptContainer = document.getElementById('printable-thermal-receipt');
+            const totalWeight = currentTicket.items.reduce((s, i) => s + i.weight, 0);
+            const totalPrice = currentTicket.items.reduce((s, i) => s + i.subtotal, 0);
+            const dateStr = new Date().toLocaleString('pt-BR');
+
+            // Format thermal receipt
+            receiptContainer.innerHTML = `
+                <div style="text-align: center; margin-bottom: 8px;">
+                    <div style="font-size: 14px; font-weight: bold; text-transform: uppercase;">${escapeHtml(settings.companyName)}</div>
+                    <div style="font-size: 10px;">${escapeHtml(settings.companyInfo)}</div>
+                    <div style="margin: 4px 0; border-bottom: 1px dashed #000;"></div>
+                    <div style="font-weight: bold; font-size: 12px;">COMPROVANTE DE ${currentTicket.type}</div>
+                    <div style="font-size: 10px;">Nº TICKET: #${currentTicket.id}</div>
+                    <div style="font-size: 10px;">DATA: ${dateStr}</div>
+                </div>
+
+                <div style="margin-bottom: 8px; font-size: 10px;">
+                    <div><b>CLIENTE/FORN:</b> ${escapeHtml(currentTicket.client)}</div>
+                    <div><b>PLACA/VEÍCULO:</b> ${escapeHtml(currentTicket.vehicle.toUpperCase())}</div>
+                </div>
+
+                <div style="border-bottom: 1px dashed #000; margin-bottom: 4px;"></div>
+
+                <table style="width: 100%; text-align: left; font-size: 10px; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid #000;">
+                            <th style="padding: 2px 0;">MATERIAL</th>
+                            <th style="text-align: right; padding: 2px 0;">PESO</th>
+                            <th style="text-align: right; padding: 2px 0;">R$/KG</th>
+                            <th style="text-align: right; padding: 2px 0;">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${currentTicket.items.map(item => `
+                            <tr>
+                                <td style="padding: 3px 0; font-weight: bold;">${escapeHtml(item.materialName)}</td>
+                                <td style="text-align: right;">${item.weight.toFixed(2)}k</td>
+                                <td style="text-align: right;">${item.pricePerKg.toFixed(2)}</td>
+                                <td style="text-align: right; font-weight: bold;">${item.subtotal.toFixed(2)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+
+                <div style="border-bottom: 1px dashed #000; margin: 6px 0;"></div>
+
+                <div style="font-size: 11px; space-y: 2px;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>QTD DE ITENS:</span>
+                        <b>${currentTicket.items.length}</b>
+                    </div>
+                    <div style="display: flex; justify-content: justify-between; font-size: 12px; margin-top: 2px;">
+                        <span>PESO TOTAL:</span>
+                        <b>${totalWeight.toFixed(2)} Kg</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-top: 4px; border-top: 1px solid #000; padding-top: 4px;">
+                        <span>VALOR TOTAL:</span>
+                        <span>${formatCurrency(totalPrice)}</span>
+                    </div>
+                </div>
+
+                <div style="border-bottom: 1px dashed #000; margin: 10px 0 6px 0;"></div>
+
+                <div style="text-align: center; font-size: 9px;">
+                    <p>${escapeHtml(settings.footerMsg)}</p>
+                    <p style="margin-top: 4px; font-style: italic;">Sistema Sucata Express</p>
+                </div>
+            `;
+
+            openModal('print-preview-modal');
+        }
+
+        function triggerBrowserPrint() {
+            window.print();
+        }
+
+        function saveAndFinalizeTicket() {
+            if (currentTicket.items.length === 0) {
+                showToast('Não há itens para salvar!', 'warning');
+                return;
+            }
+
+            currentTicket.type = document.getElementById('ticket-type').value;
+            currentTicket.client = document.getElementById('client-name').value || 'Não Informado';
+            currentTicket.vehicle = document.getElementById('client-vehicle').value || '--';
+            currentTicket.totalWeight = currentTicket.items.reduce((s, i) => s + i.weight, 0);
+            currentTicket.totalPrice = currentTicket.items.reduce((s, i) => s + i.subtotal, 0);
+            currentTicket.date = new Date().toLocaleString('pt-BR');
+
+            ticketHistory.unshift({ ...currentTicket });
+            saveHistoryToStorage();
+            renderHistoryTable();
+
+            clearCurrentTicket();
+            showToast('Romaneio salvo no histórico!', 'success');
+        }
+
+        // --- HISTORY & UTILITIES ---
+        function renderHistoryTable() {
+            const tbody = document.getElementById('history-tickets-table');
+            const emptyMsg = document.getElementById('empty-history-msg');
+            tbody.innerHTML = '';
+
+            if (ticketHistory.length === 0) {
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+
+            emptyMsg.classList.add('hidden');
+            ticketHistory.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="p-3 font-bold text-slate-800">#${t.id}</td>
+                    <td class="p-3 text-slate-500">${t.date || '--'}</td>
+                    <td class="p-3 font-sans font-medium text-slate-700">${escapeHtml(t.client)} (${escapeHtml(t.vehicle)})</td>
+                    <td class="p-3 text-center">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${t.type === 'COMPRA' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
+                            ${t.type}
+                        </span>
+                    </td>
+                    <td class="p-3 text-right font-bold">${t.totalWeight ? t.totalWeight.toFixed(2) : 0} kg</td>
+                    <td class="p-3 text-right font-bold text-brand-700">${formatCurrency(t.totalPrice || 0)}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="reprintFromHistory('${t.id}')" class="text-blue-600 hover:text-blue-800 px-1" title="Reimprimir">
+                            <i class="fa-solid fa-print"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function reprintFromHistory(ticketId) {
+            const t = ticketHistory.find(item => item.id === ticketId);
+            if (!t) return;
+
+            currentTicket = { ...t };
+            closeModal('history-modal');
+            previewAndPrintTicket();
+        }
+
+        function clearAllHistory() {
+            ticketHistory = [];
+            saveHistoryToStorage();
+            renderHistoryTable();
+            showToast('Histórico apagado.', 'info');
+        }
+
+        // --- HELPER UTILITY FUNCTIONS ---
+        function generateTicketId() {
+            return Math.floor(100000 + Math.random() * 900000).toString();
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
+        }
+
+        function updateCurrentDateTime() {
+            const now = new Date();
+            document.getElementById('current-ticket-datetime').textContent = now.toLocaleDateString('pt-BR') + ' - ' + now.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
+        }
+
+        function openModal(id) {
+            if (id === 'history-modal') renderHistoryTable();
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bgColors = {
+                success: 'bg-emerald-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            toast.className = `${bgColors[type] || bgColors.info} px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${escapeHtml(message)}`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+    </script>
+</body>
+</html>
