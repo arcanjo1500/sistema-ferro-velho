@@ -119,7 +119,7 @@
                     <span class="hidden sm:inline">Histórico</span>
                 </button>
 
-                <button onclick="openModal('settings-modal')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Configurações da Impressora">
+                <button onclick="openSettings()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Configurações da Impressora">
                     <i class="fa-solid fa-print text-blue-400"></i>
                     <span class="hidden sm:inline">Impressora</span>
                 </button>
@@ -180,7 +180,7 @@
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Peso Bruto Registrado (Kg)</label>
                             <div class="relative">
-                                <input type="number" id="weight-input" step="0.01" min="0" placeholder="0.00" 
+                                <input type="number" id="weight-input" step="0.001" min="0" placeholder="0.000" 
                                     class="w-full text-3xl font-mono font-bold text-slate-900 bg-slate-50 border-2 border-slate-300 focus:border-brand-600 focus:bg-white rounded-xl py-3 px-4 outline-none transition shadow-inner pr-16"
                                     onkeydown="if(event.key==='Enter') addItemToTicket()">
                                 <span class="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-lg">KG</span>
@@ -192,12 +192,12 @@
                     <div id="tare-weight-container" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3 bg-amber-50/60 border border-amber-200 p-3 rounded-xl">
                         <div>
                             <label class="block text-xs font-semibold text-amber-800 mb-1">Peso Bruto (Kg)</label>
-                            <input type="number" id="gross-weight-input" step="0.01" min="0" placeholder="0.0" oninput="calculateNetWeight()"
+                            <input type="number" id="gross-weight-input" step="0.001" min="0" placeholder="0.000" oninput="calculateNetWeight()"
                                 class="w-full text-lg font-mono font-bold text-slate-800 bg-white border border-amber-300 rounded-lg p-2 outline-none focus:ring-2 focus:ring-amber-500">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-amber-800 mb-1">Tara / Recipiente (Kg)</label>
-                            <input type="number" id="tare-weight-input" step="0.01" min="0" placeholder="0.0" oninput="calculateNetWeight()"
+                            <input type="number" id="tare-weight-input" step="0.001" min="0" placeholder="0.000" oninput="calculateNetWeight()"
                                 class="w-full text-lg font-mono font-bold text-slate-800 bg-white border border-amber-300 rounded-lg p-2 outline-none focus:ring-2 focus:ring-amber-500">
                         </div>
                         <div>
@@ -206,6 +206,12 @@
                                 0.00 Kg
                             </div>
                         </div>
+                    </div>
+
+                    <div class="mt-3 flex items-center gap-2">
+                        <label class="text-xs font-semibold text-slate-600">Desconto impureza/umidade (%)</label>
+                        <input type="number" id="impurity-input" step="0.1" min="0" max="90" placeholder="0" class="w-24 text-sm font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg p-2 outline-none focus:border-brand-600">
+                        <span class="text-[11px] text-slate-400">aplicado sobre o peso líquido</span>
                     </div>
 
                     <!-- Touch Numpad / Fast Weight Buttons -->
@@ -263,7 +269,7 @@
                     <div class="grid grid-cols-2 gap-2 mb-3">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Tipo da Operação</label>
-                            <select id="ticket-type" class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:border-brand-600">
+                            <select id="ticket-type" onchange="onTicketTypeChange()" class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:border-brand-600">
                                 <option value="COMPRA">COMPRA (Entrada)</option>
                                 <option value="VENDA">VENDA (Saída)</option>
                             </select>
@@ -314,6 +320,24 @@
                         <span class="text-2xl font-bold font-mono text-brand-400" id="total-price-sum">R$ 0,00</span>
                     </div>
 
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Pagamento</label>
+                            <select id="payment-method" onchange="updateChange()" class="w-full text-xs font-semibold bg-slate-800 border border-slate-700 text-white rounded-lg p-2 outline-none">
+                                <option value="PIX">Pix</option>
+                                <option value="DINHEIRO">Dinheiro</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Valor recebido (R$)</label>
+                            <input type="number" id="payment-received" step="0.01" min="0" placeholder="0,00" oninput="updateChange()" class="w-full text-xs font-mono bg-slate-800 border border-slate-700 text-white rounded-lg p-2 outline-none">
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="text-slate-400 font-semibold uppercase">Troco</span>
+                        <span id="change-display" class="font-mono font-bold text-amber-400">R$ 0,00</span>
+                    </div>
+
                     <!-- Action Buttons: Print & Save -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                         <button onclick="previewAndPrintTicket()" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold py-2.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-md">
@@ -356,15 +380,19 @@
             <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-5">
                 <!-- Add New Material Form -->
                 <form id="add-material-form" onsubmit="handleAddMaterial(event)" class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div class="sm:col-span-5">
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Material</label>
-                        <input type="text" id="new-material-name" required placeholder="Ex: Cobre Mel, Alumínio Latinha" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
-                    </div>
                     <div class="sm:col-span-4">
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Preço por Kg (R$)</label>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Material</label>
+                        <input type="text" id="new-material-name" required placeholder="Ex: Cobre Mel, Alumínio Geral" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Compra R$/Kg</label>
                         <input type="number" id="new-material-price" step="0.01" min="0" required placeholder="0.00" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600 font-mono">
                     </div>
-                    <div class="sm:col-span-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Venda R$/Kg</label>
+                        <input type="number" id="new-material-price-sell" step="0.01" min="0" placeholder="0.00" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600 font-mono">
+                    </div>
+                    <div class="sm:col-span-4">
                         <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-plus"></i> Cadastrar
                         </button>
@@ -379,7 +407,8 @@
                             <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
                                 <tr>
                                     <th class="p-3">Item / Material</th>
-                                    <th class="p-3 text-right">Preço Atual (R$/Kg)</th>
+                                    <th class="p-3 text-right">Compra (R$/Kg)</th>
+                                    <th class="p-3 text-right">Venda (R$/Kg)</th>
                                     <th class="p-3 text-center">Ação</th>
                                 </tr>
                             </thead>
@@ -414,7 +443,19 @@
                 </button>
             </div>
 
-            <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+            <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2"><i class="fa-solid fa-cash-register text-brand-600"></i> Fechamento do Dia</h4>
+                    <div id="day-closing-summary" class="text-xs text-slate-700 space-y-1"></div>
+                    <div id="day-closing-materials" class="mt-2 text-xs"></div>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <button onclick="exportHistoryCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs"><i class="fa-solid fa-file-csv"></i> Exportar CSV</button>
+                        <button onclick="exportBackupJSON()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs"><i class="fa-solid fa-download"></i> Backup JSON</button>
+                        <label class="bg-slate-700 hover:bg-slate-800 text-white font-semibold px-3 py-1.5 rounded-lg text-xs cursor-pointer"><i class="fa-solid fa-upload"></i> Importar Backup
+                            <input type="file" id="import-backup-input" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)">
+                        </label>
+                    </div>
+                </div>
                 <div class="border border-slate-200 rounded-xl overflow-hidden">
                     <table class="w-full text-left text-xs">
                         <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
@@ -583,16 +624,18 @@
     <script>
         // Default Seed Materials for Scrap Yard
         const defaultMaterials = [
-            { id: 'mat-1', name: 'Cobre Mel (Nº 1)', price: 38.00, icon: 'fa-bolt' },
-            { id: 'mat-2', name: 'Cobre Misto', price: 34.50, icon: 'fa-wire' },
-            { id: 'mat-3', name: 'Alumínio Perfil', price: 9.50, icon: 'fa-layer-group' },
-            { id: 'mat-4', name: 'Alumínio Latinha', price: 6.80, icon: 'fa-wine-can' },
-            { id: 'mat-5', name: 'Metal / Latão', price: 22.00, icon: 'fa-coins' },
-            { id: 'mat-6', name: 'Bateria Usada', price: 4.80, icon: 'fa-car-battery' },
-            { id: 'mat-7', name: 'Ferro Misto', price: 0.85, icon: 'fa-anchor' },
-            { id: 'mat-8', name: 'Inox 304', price: 7.20, icon: 'fa-shield-halved' },
-            { id: 'mat-9', name: 'Motor Elétrico', price: 3.50, icon: 'fa-gears' },
-            { id: 'mat-10', name: 'Placa Eletrônica', price: 12.00, icon: 'fa-microchip' }
+            { id: 'mat-1', name: 'Cobre Mel (Nº 1)', priceBuy: 38.00, priceSell: 43.00, icon: 'fa-bolt' },
+            { id: 'mat-2', name: 'Cobre Misto', priceBuy: 34.50, priceSell: 39.00, icon: 'fa-wire' },
+            { id: 'mat-3', name: 'Alumínio Geral', priceBuy: 8.00, priceSell: 10.00, icon: 'fa-layer-group' },
+            { id: 'mat-5', name: 'Metal / Latão', priceBuy: 22.00, priceSell: 25.00, icon: 'fa-coins' },
+            { id: 'mat-6', name: 'Bateria Usada', priceBuy: 4.80, priceSell: 6.00, icon: 'fa-car-battery' },
+            { id: 'mat-7', name: 'Sucata / Ferro Misto', priceBuy: 0.85, priceSell: 1.10, icon: 'fa-anchor' },
+            { id: 'mat-8', name: 'Inox 304', priceBuy: 7.20, priceSell: 9.00, icon: 'fa-shield-halved' },
+            { id: 'mat-9', name: 'Motor Elétrico', priceBuy: 3.50, priceSell: 4.50, icon: 'fa-gears' },
+            { id: 'mat-10', name: 'Placa Eletrônica', priceBuy: 12.00, priceSell: 15.00, icon: 'fa-microchip' },
+            { id: 'mat-11', name: 'Papelão', priceBuy: 0.60, priceSell: 0.90, icon: 'fa-box' },
+            { id: 'mat-12', name: 'PET', priceBuy: 1.20, priceSell: 1.80, icon: 'fa-bottle-water' },
+            { id: 'mat-13', name: 'Plástico Duro', priceBuy: 0.80, priceSell: 1.20, icon: 'fa-recycle' }
         ];
 
         // System State
@@ -608,6 +651,7 @@
         let selectedMaterialId = null;
         let isTareMode = false;
         let isAdminAuthenticated = false;
+        let authTargetModal = 'materials-modal';
         let settings = {
             companyName: 'RECICLAGEM & SUCATAS EXPRESS',
             companyInfo: 'Av. Industrial, 1000 - Tel: (16) 3333-4444',
@@ -664,10 +708,15 @@
         }
 
         // --- AUTHENTICATION LOGIC ---
+        function openSettings() {
+            if (isAdminAuthenticated) { openModal('settings-modal'); }
+            else { authTargetModal = 'settings-modal'; document.getElementById('auth-pin-input').value=''; openModal('auth-modal'); setTimeout(()=>document.getElementById('auth-pin-input').focus(),150); }
+        }
         function openMaterialsManagement() {
             if (isAdminAuthenticated) {
                 openModal('materials-modal');
             } else {
+                authTargetModal = 'materials-modal';
                 document.getElementById('auth-pin-input').value = '';
                 openModal('auth-modal');
                 setTimeout(() => {
@@ -685,7 +734,7 @@
                 isAdminAuthenticated = true;
                 closeModal('auth-modal');
                 updateAuthBadge();
-                openModal('materials-modal');
+                openModal(authTargetModal);
                 showToast('Acesso de administrador liberado!', 'success');
             } else {
                 showToast('Senha incorreta! Tente novamente.', 'warning');
@@ -698,6 +747,7 @@
             isAdminAuthenticated = false;
             updateAuthBadge();
             closeModal('materials-modal');
+            closeModal('settings-modal');
             showToast('Sessão de administrador bloqueada.', 'info');
         }
 
@@ -716,14 +766,41 @@
             }
         }
 
+        function priceFor(mat, type) {
+            const t = type || (document.getElementById('ticket-type') ? document.getElementById('ticket-type').value : 'COMPRA');
+            const v = t === 'VENDA' ? mat.priceSell : mat.priceBuy;
+            return (v !== undefined && v !== null) ? v : (mat.price || 0);
+        }
+        function normalizeMaterial(m) {
+            if (m.priceBuy === undefined) m.priceBuy = m.price || 0;
+            if (m.priceSell === undefined) m.priceSell = Math.round((m.priceBuy * 1.15) * 100) / 100;
+            return m;
+        }
         function loadMaterials() {
             const saved = localStorage.getItem('sucata_materials');
             if (saved) {
-                try { materials = JSON.parse(saved); } catch(e){ materials = defaultMaterials; }
+                try { materials = JSON.parse(saved); } catch(e){ materials = [...defaultMaterials]; }
             } else {
                 materials = [...defaultMaterials];
-                saveMaterialsToStorage();
             }
+            materials = materials.map(normalizeMaterial);
+            // Alumínio perfil/panela/latinha viram um só: Alumínio Geral
+            const alu = materials.filter(m => /alum[ií]nio/i.test(m.name) && !/geral/i.test(m.name));
+            if (alu.length && !materials.some(m => /alum[ií]nio geral/i.test(m.name))) {
+                materials = materials.filter(m => !alu.includes(m));
+                materials.splice(2, 0, { id: 'mat-3', name: 'Alumínio Geral', priceBuy: 8.00, priceSell: 10.00, icon: 'fa-layer-group' });
+            } else if (alu.length) {
+                materials = materials.filter(m => !alu.includes(m));
+            }
+            // Garante papelão, PET, plástico duro e sucata cadastrados
+            ['Papelão','PET','Plástico Duro','Sucata / Ferro Misto'].forEach(nome => {
+                const key = nome.split(' /')[0].toLowerCase();
+                if (!materials.some(m => m.name.toLowerCase().includes(key))) {
+                    const def = defaultMaterials.find(d => d.name === nome);
+                    if (def) materials.push({...def});
+                }
+            });
+            saveMaterialsToStorage();
         }
 
         function saveMaterialsToStorage() {
@@ -764,9 +841,9 @@
                         <i class="fa-solid ${mat.icon || 'fa-cube'} ${isSelected ? 'text-brand-600' : 'text-slate-400'} text-xs"></i>
                     </div>
                     <div class="flex justify-between items-end w-full mt-1">
-                        <span class="text-[10px] text-slate-400 font-medium">Preço/Kg</span>
+                        <span class="text-[10px] text-slate-400 font-medium">${document.getElementById('ticket-type').value === 'VENDA' ? 'Venda/Kg' : 'Compra/Kg'}</span>
                         <span class="font-mono font-bold text-xs ${isSelected ? 'text-brand-700' : 'text-slate-800'}">
-                            R$ ${mat.price.toFixed(2)}
+                            R$ ${priceFor(mat).toFixed(2)}
                         </span>
                     </div>
                 `;
@@ -782,7 +859,7 @@
             if (!mat) return;
 
             document.getElementById('selected-material-name').textContent = mat.name;
-            document.getElementById('selected-material-price').textContent = `Preço Cadastrado: R$ ${mat.price.toFixed(2)} / Kg`;
+            document.getElementById('selected-material-price').textContent = `Compra R$ ${mat.priceBuy.toFixed(2)} · Venda R$ ${mat.priceSell.toFixed(2)} / Kg`;
             document.getElementById('selected-material-code').textContent = `COD: ${mat.id}`;
 
             renderMaterialsGrid();
@@ -798,6 +875,19 @@
         }
 
         // --- WEIGHT & ITEM ADDITION LOGIC ---
+        function onTicketTypeChange() {
+            renderMaterialsGrid();
+            if (selectedMaterialId) selectMaterial(selectedMaterialId);
+            updateChange();
+        }
+        function ticketTotal() { return currentTicket.items.reduce((s,i)=>s+i.subtotal,0); }
+        function updateChange() {
+            const total = ticketTotal();
+            const received = parseFloat(document.getElementById('payment-received').value) || 0;
+            const change = Math.max(0, received - total);
+            document.getElementById('change-display').textContent = formatCurrency(change);
+            return change;
+        }
         function toggleTareMode() {
             isTareMode = !isTareMode;
             const btn = document.getElementById('tare-toggle-btn');
@@ -821,13 +911,16 @@
             const gross = parseFloat(document.getElementById('gross-weight-input').value) || 0;
             const tare = parseFloat(document.getElementById('tare-weight-input').value) || 0;
             const net = Math.max(0, gross - tare);
-            document.getElementById('net-weight-display').textContent = `${net.toFixed(2)} Kg`;
+            document.getElementById('net-weight-display').textContent = `${net.toFixed(3)} Kg`;
             return net;
         }
 
         function appendWeightNumber(num) {
             const input = isTareMode ? document.getElementById('gross-weight-input') : document.getElementById('weight-input');
-            input.value = (input.value || '') + num;
+            let v = String(input.value || '');
+            if (num === '.') { if (v.includes('.')) return; if (!v) v = '0'; }
+            else if (v.includes('.') && v.split('.')[1].length >= 3) return;
+            input.value = v + num;
             if (isTareMode) calculateNetWeight();
         }
 
@@ -841,7 +934,7 @@
         function addPresetWeight(amount) {
             const input = isTareMode ? document.getElementById('gross-weight-input') : document.getElementById('weight-input');
             const current = parseFloat(input.value) || 0;
-            input.value = (current + amount).toFixed(2);
+            input.value = (current + amount).toFixed(3);
             if (isTareMode) calculateNetWeight();
         }
 
@@ -866,20 +959,32 @@
                 return;
             }
 
-            const subtotal = weight * mat.price;
-
-            currentTicket.items.push({
-                id: Date.now(),
-                materialId: mat.id,
-                materialName: mat.name,
-                pricePerKg: mat.price,
-                weight: weight,
-                subtotal: subtotal
-            });
-
+            const impurityPct = Math.min(90, Math.max(0, parseFloat(document.getElementById('impurity-input').value) || 0));
+            const payableWeight = Math.round(weight * (1 - impurityPct/100) * 1000) / 1000;
+            const unitPrice = priceFor(mat);
+            const subtotal = payableWeight * unitPrice;
+            const existing = currentTicket.items.find(i => i.materialId === mat.id && i.pricePerKg === unitPrice && (i.impurityPct||0) === impurityPct);
+            if (existing) {
+                existing.weight = Math.round((existing.weight + payableWeight) * 1000) / 1000;
+                existing.grossWeight = Math.round(((existing.grossWeight||existing.weight) + weight) * 1000) / 1000;
+                existing.subtotal = existing.weight * unitPrice;
+            } else {
+                currentTicket.items.push({
+                    id: Date.now() + Math.random(),
+                    materialId: mat.id,
+                    materialName: mat.name,
+                    pricePerKg: unitPrice,
+                    weight: payableWeight,
+                    grossWeight: weight,
+                    impurityPct: impurityPct,
+                    subtotal: subtotal
+                });
+            }
+            currentTicket.saved = false;
             renderTicket();
             clearWeightInput();
-            showToast(`${weight.toFixed(2)}kg de ${mat.name} adicionado!`, 'success');
+            document.getElementById('impurity-input').value = '';
+            showToast(`${payableWeight.toFixed(3)}kg de ${mat.name} adicionado!`, 'success');
         }
 
         function removeItemFromTicket(itemId) {
@@ -887,8 +992,11 @@
             renderTicket();
         }
 
-        function clearCurrentTicket() {
+        function clearCurrentTicket(force) {
+            if (!force && currentTicket.items.length && !confirm('Limpar o ticket atual? Os itens serão descartados.')) return;
             currentTicket.items = [];
+            currentTicket.saved = false;
+            document.getElementById('payment-received').value = '';
             currentTicket.id = generateTicketId();
             document.getElementById('client-name').value = '';
             document.getElementById('client-vehicle').value = '';
@@ -909,8 +1017,8 @@
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50';
                     tr.innerHTML = `
-                        <td class="p-2.5 font-sans font-semibold text-slate-800">${escapeHtml(item.materialName)}</td>
-                        <td class="p-2.5 text-right font-bold text-slate-700">${item.weight.toFixed(2)} kg</td>
+                        <td class="p-2.5 font-sans font-semibold text-slate-800">${escapeHtml(item.materialName)}${item.impurityPct ? `<span class="block text-[10px] text-amber-600 font-normal">-${item.impurityPct}% impureza</span>` : ''}</td>
+                        <td class="p-2.5 text-right font-bold text-slate-700">${item.weight.toFixed(3)} kg</td>
                         <td class="p-2.5 text-right text-slate-500">R$ ${item.pricePerKg.toFixed(2)}</td>
                         <td class="p-2.5 text-right font-bold text-brand-700">R$ ${item.subtotal.toFixed(2)}</td>
                         <td class="p-2.5 text-center">
@@ -928,8 +1036,9 @@
             const totalPrice = currentTicket.items.reduce((sum, i) => sum + i.subtotal, 0);
 
             document.getElementById('total-items-count').textContent = currentTicket.items.length;
-            document.getElementById('total-weight-sum').textContent = `${totalWeight.toFixed(2)} Kg`;
+            document.getElementById('total-weight-sum').textContent = `${totalWeight.toFixed(3)} Kg`;
             document.getElementById('total-price-sum').textContent = formatCurrency(totalPrice);
+            updateChange();
         }
 
         // --- MATERIALS MANAGEMENT (CRUD) ---
@@ -942,9 +1051,14 @@
                 tr.innerHTML = `
                     <td class="p-3 font-semibold text-slate-800">${escapeHtml(mat.name)}</td>
                     <td class="p-3 text-right font-mono">
-                        <input type="number" step="0.01" value="${mat.price.toFixed(2)}" 
-                            onchange="updateMaterialPrice('${mat.id}', this.value)"
-                            class="w-24 text-right bg-slate-50 border border-slate-300 rounded p-1 font-bold outline-none focus:border-brand-600">
+                        <input type="number" step="0.01" min="0" value="${mat.priceBuy.toFixed(2)}"
+                            onchange="updateMaterialPrice('${mat.id}', 'priceBuy', this.value)"
+                            class="w-20 text-right bg-slate-50 border border-slate-300 rounded p-1 font-bold outline-none focus:border-brand-600">
+                    </td>
+                    <td class="p-3 text-right font-mono">
+                        <input type="number" step="0.01" min="0" value="${mat.priceSell.toFixed(2)}"
+                            onchange="updateMaterialPrice('${mat.id}', 'priceSell', this.value)"
+                            class="w-20 text-right bg-slate-50 border border-slate-300 rounded p-1 font-bold outline-none focus:border-brand-600">
                     </td>
                     <td class="p-3 text-center">
                         <button onclick="deleteMaterial('${mat.id}')" class="text-rose-600 hover:text-rose-800 p-1">
@@ -959,14 +1073,16 @@
         function handleAddMaterial(e) {
             e.preventDefault();
             const name = document.getElementById('new-material-name').value.trim();
-            const price = parseFloat(document.getElementById('new-material-price').value) || 0;
-
-            if (!name) return;
-
+            const priceBuy = parseFloat(document.getElementById('new-material-price').value);
+            const priceSellRaw = parseFloat(document.getElementById('new-material-price-sell').value);
+            if (!name || isNaN(priceBuy) || priceBuy < 0 || (!isNaN(priceSellRaw) && priceSellRaw < 0)) {
+                showToast('Informe nome e preços válidos (sem negativo).', 'warning'); return;
+            }
             const newMat = {
                 id: 'mat-' + Date.now(),
                 name: name,
-                price: price,
+                priceBuy: priceBuy,
+                priceSell: isNaN(priceSellRaw) ? priceBuy : priceSellRaw,
                 icon: 'fa-cube'
             };
 
@@ -976,14 +1092,16 @@
 
             document.getElementById('new-material-name').value = '';
             document.getElementById('new-material-price').value = '';
+            document.getElementById('new-material-price-sell').value = '';
             showToast('Material cadastrado com sucesso!', 'success');
         }
 
-        function updateMaterialPrice(id, newPrice) {
-            const priceVal = parseFloat(newPrice) || 0;
+        function updateMaterialPrice(id, field, newPrice) {
+            const priceVal = parseFloat(newPrice);
             const mat = materials.find(m => m.id === id);
+            if (isNaN(priceVal) || priceVal < 0) { showToast('Preço inválido.', 'warning'); renderMaterialsGrid(); return; }
             if (mat) {
-                mat.price = priceVal;
+                mat[field] = priceVal;
                 saveMaterialsToStorage();
                 renderMaterialsGrid();
                 showToast(`Preço de ${mat.name} atualizado!`, 'info');
@@ -991,27 +1109,34 @@
         }
 
         function deleteMaterial(id) {
+            const mat = materials.find(m => m.id === id);
+            if (!confirm(`Excluir o material "${mat ? mat.name : ''}"?`)) return;
             materials = materials.filter(m => m.id !== id);
             saveMaterialsToStorage();
+            if (selectedMaterialId === id) {
+                selectedMaterialId = materials.length ? materials[0].id : null;
+                if (selectedMaterialId) selectMaterial(selectedMaterialId);
+            }
             renderMaterialsGrid();
             showToast('Material removido!', 'warning');
         }
 
         // --- THERMAL PRINTING LOGIC ---
-        function previewAndPrintTicket() {
-            if (currentTicket.items.length === 0) {
+        function previewAndPrintTicket(ticketOverride) {
+            const tk = ticketOverride || currentTicket;
+            if (tk.items.length === 0) {
                 showToast('Adicione pelo menos um item para imprimir!', 'warning');
                 return;
             }
-
-            // Update metadata
-            currentTicket.type = document.getElementById('ticket-type').value;
-            currentTicket.client = document.getElementById('client-name').value || 'Não Informado';
-            currentTicket.vehicle = document.getElementById('client-vehicle').value || '--';
+            if (!ticketOverride) {
+                syncTicketMetadata();
+                saveTicketToHistory(); // imprimir já salva, sem duplicar
+            }
+            const currentTicketRef = tk;
 
             const receiptContainer = document.getElementById('printable-thermal-receipt');
-            const totalWeight = currentTicket.items.reduce((s, i) => s + i.weight, 0);
-            const totalPrice = currentTicket.items.reduce((s, i) => s + i.subtotal, 0);
+            const totalWeight = currentTicketRef.items.reduce((s, i) => s + i.weight, 0);
+            const totalPrice = currentTicketRef.items.reduce((s, i) => s + i.subtotal, 0);
             const dateStr = new Date().toLocaleString('pt-BR');
 
             // Format thermal receipt
@@ -1020,14 +1145,14 @@
                     <div style="font-size: 14px; font-weight: bold; text-transform: uppercase;">${escapeHtml(settings.companyName)}</div>
                     <div style="font-size: 10px;">${escapeHtml(settings.companyInfo)}</div>
                     <div style="margin: 4px 0; border-bottom: 1px dashed #000;"></div>
-                    <div style="font-weight: bold; font-size: 12px;">COMPROVANTE DE ${currentTicket.type}</div>
-                    <div style="font-size: 10px;">Nº TICKET: #${currentTicket.id}</div>
+                    <div style="font-weight: bold; font-size: 12px;">COMPROVANTE DE ${currentTicketRef.type}</div>
+                    <div style="font-size: 10px;">Nº TICKET: #${currentTicketRef.id}</div>
                     <div style="font-size: 10px;">DATA: ${dateStr}</div>
                 </div>
 
                 <div style="margin-bottom: 8px; font-size: 10px;">
-                    <div><b>CLIENTE/FORN:</b> ${escapeHtml(currentTicket.client)}</div>
-                    <div><b>PLACA/VEÍCULO:</b> ${escapeHtml(currentTicket.vehicle.toUpperCase())}</div>
+                    <div><b>CLIENTE/FORN:</b> ${escapeHtml(currentTicketRef.client)}</div>
+                    <div><b>PLACA/VEÍCULO:</b> ${escapeHtml(currentTicketRef.vehicle.toUpperCase())}</div>
                 </div>
 
                 <div style="border-bottom: 1px dashed #000; margin-bottom: 4px;"></div>
@@ -1042,10 +1167,10 @@
                         </tr>
                     </thead>
                     <tbody>
-                        ${currentTicket.items.map(item => `
+                        ${currentTicketRef.items.map(item => `
                             <tr>
                                 <td style="padding: 3px 0; font-weight: bold;">${escapeHtml(item.materialName)}</td>
-                                <td style="text-align: right;">${item.weight.toFixed(2)}k</td>
+                                <td style="text-align: right;">${item.weight.toFixed(3)}k${item.impurityPct ? ' (-'+item.impurityPct+'%)' : ''}</td>
                                 <td style="text-align: right;">${item.pricePerKg.toFixed(2)}</td>
                                 <td style="text-align: right; font-weight: bold;">${item.subtotal.toFixed(2)}</td>
                             </tr>
@@ -1058,16 +1183,18 @@
                 <div style="font-size: 11px; space-y: 2px;">
                     <div style="display: flex; justify-content: space-between;">
                         <span>QTD DE ITENS:</span>
-                        <b>${currentTicket.items.length}</b>
+                        <b>${currentTicketRef.items.length}</b>
                     </div>
                     <div style="display: flex; justify-content: justify-between; font-size: 12px; margin-top: 2px;">
                         <span>PESO TOTAL:</span>
-                        <b>${totalWeight.toFixed(2)} Kg</b>
+                        <b>${totalWeight.toFixed(3)} Kg</b>
                     </div>
                     <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-top: 4px; border-top: 1px solid #000; padding-top: 4px;">
                         <span>VALOR TOTAL:</span>
                         <span>${formatCurrency(totalPrice)}</span>
                     </div>
+                    ${currentTicketRef.paymentMethod ? `<div style="display:flex;justify-content:space-between;font-size:11px;margin-top:2px;"><span>PAGAMENTO:</span><b>${escapeHtml(currentTicketRef.paymentMethod)}</b></div>` : ''}
+                    ${currentTicketRef.paymentReceived ? `<div style="display:flex;justify-content:space-between;font-size:11px;"><span>RECEBIDO:</span><b>${formatCurrency(currentTicketRef.paymentReceived)}</b></div><div style="display:flex;justify-content:space-between;font-size:11px;"><span>TROCO:</span><b>${formatCurrency(currentTicketRef.change || 0)}</b></div>` : ''}
                 </div>
 
                 <div style="border-bottom: 1px dashed #000; margin: 10px 0 6px 0;"></div>
@@ -1085,25 +1212,38 @@
             window.print();
         }
 
+        function syncTicketMetadata() {
+            currentTicket.type = document.getElementById('ticket-type').value;
+            currentTicket.client = document.getElementById('client-name').value || 'Não Informado';
+            currentTicket.vehicle = document.getElementById('client-vehicle').value || '--';
+            currentTicket.paymentMethod = document.getElementById('payment-method').value;
+            currentTicket.paymentReceived = parseFloat(document.getElementById('payment-received').value) || 0;
+            currentTicket.totalWeight = currentTicket.items.reduce((s, i) => s + i.weight, 0);
+            currentTicket.totalPrice = currentTicket.items.reduce((s, i) => s + i.subtotal, 0);
+            currentTicket.change = Math.max(0, currentTicket.paymentReceived - currentTicket.totalPrice);
+        }
+        function saveTicketToHistory() {
+            if (currentTicket.saved || ticketHistory.some(t => t.id === currentTicket.id)) { currentTicket.saved = true; return false; }
+            syncTicketMetadata();
+            currentTicket.date = new Date().toLocaleString('pt-BR');
+            currentTicket.dateISO = new Date().toISOString();
+            const seq = (parseInt(localStorage.getItem('sucata_ticket_seq') || '0', 10) || 0) + 1;
+            localStorage.setItem('sucata_ticket_seq', String(seq));
+            currentTicket.id = String(seq).padStart(6, '0');
+            ticketHistory.unshift(JSON.parse(JSON.stringify(currentTicket)));
+            saveHistoryToStorage();
+            currentTicket.saved = true;
+            renderHistoryTable();
+            return true;
+        }
         function saveAndFinalizeTicket() {
             if (currentTicket.items.length === 0) {
                 showToast('Não há itens para salvar!', 'warning');
                 return;
             }
-
-            currentTicket.type = document.getElementById('ticket-type').value;
-            currentTicket.client = document.getElementById('client-name').value || 'Não Informado';
-            currentTicket.vehicle = document.getElementById('client-vehicle').value || '--';
-            currentTicket.totalWeight = currentTicket.items.reduce((s, i) => s + i.weight, 0);
-            currentTicket.totalPrice = currentTicket.items.reduce((s, i) => s + i.subtotal, 0);
-            currentTicket.date = new Date().toLocaleString('pt-BR');
-
-            ticketHistory.unshift({ ...currentTicket });
-            saveHistoryToStorage();
-            renderHistoryTable();
-
-            clearCurrentTicket();
-            showToast('Romaneio salvo no histórico!', 'success');
+            const savedNow = saveTicketToHistory();
+            clearCurrentTicket(true);
+            showToast(savedNow ? 'Romaneio salvo no histórico!' : 'Romaneio já estava salvo (sem duplicar).', 'success');
         }
 
         // --- HISTORY & UTILITIES ---
@@ -1146,12 +1286,12 @@
             const t = ticketHistory.find(item => item.id === ticketId);
             if (!t) return;
 
-            currentTicket = { ...t };
             closeModal('history-modal');
-            previewAndPrintTicket();
+            previewAndPrintTicket(JSON.parse(JSON.stringify(t)));
         }
 
         function clearAllHistory() {
+            if (!confirm('Apagar TODO o histórico? Faça backup antes.')) return;
             ticketHistory = [];
             saveHistoryToStorage();
             renderHistoryTable();
@@ -1160,7 +1300,69 @@
 
         // --- HELPER UTILITY FUNCTIONS ---
         function generateTicketId() {
-            return Math.floor(100000 + Math.random() * 900000).toString();
+            const seq = (parseInt(localStorage.getItem('sucata_ticket_seq') || '0', 10) || 0) + 1;
+            return String(seq).padStart(6, '0');
+        }
+        // --- FECHAMENTO DO DIA / EXPORT / BACKUP ---
+        function isToday(t) {
+            const d = t.dateISO ? new Date(t.dateISO) : null;
+            if (!d || isNaN(d)) return false;
+            const now = new Date();
+            return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+        }
+        function renderDayClosing() {
+            const box = document.getElementById('day-closing-summary');
+            const matBox = document.getElementById('day-closing-materials');
+            if (!box) return;
+            const today = ticketHistory.filter(isToday);
+            const sum = (arr) => arr.reduce((s,t)=>s+(t.totalPrice||0),0);
+            const compras = today.filter(t=>t.type==='COMPRA'), vendas = today.filter(t=>t.type==='VENDA');
+            box.innerHTML = `<div>Tickets hoje: <b>${today.length}</b></div>
+                <div>Compras: <b>${compras.length}</b> · <b class="text-emerald-700">${formatCurrency(sum(compras))}</b></div>
+                <div>Vendas: <b>${vendas.length}</b> · <b class="text-blue-700">${formatCurrency(sum(vendas))}</b></div>`;
+            const byMat = {};
+            today.forEach(t => (t.items||[]).forEach(i => {
+                byMat[i.materialName] = byMat[i.materialName] || {kg:0, valor:0};
+                byMat[i.materialName].kg += i.weight; byMat[i.materialName].valor += i.subtotal;
+            }));
+            const rows = Object.entries(byMat).sort((a,b)=>b[1].valor-a[1].valor)
+                .map(([n,v])=>`<tr class="border-t border-slate-200"><td class="py-1 font-semibold">${escapeHtml(n)}</td><td class="py-1 text-right font-mono">${v.kg.toFixed(3)} kg</td><td class="py-1 text-right font-mono font-bold">${formatCurrency(v.valor)}</td></tr>`).join('');
+            matBox.innerHTML = rows ? `<table class="w-full"><tbody>${rows}</tbody></table>` : '<p class="text-slate-400">Nenhum movimento hoje.</p>';
+        }
+        function downloadFile(name, content, type) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([content], {type}));
+            a.download = name; a.click(); URL.revokeObjectURL(a.href);
+        }
+        function exportHistoryCSV() {
+            const lines = [['ticket','data','tipo','cliente','veiculo','pagamento','material','peso_kg','impureza_pct','preco_kg','subtotal']];
+            ticketHistory.forEach(t => (t.items||[]).forEach(i => lines.push([t.id,t.date||'',t.type,t.client||'',t.vehicle||'',t.paymentMethod||'',i.materialName,i.weight.toFixed(3),i.impurityPct||0,i.pricePerKg.toFixed(2),i.subtotal.toFixed(2)])));
+            const csv = lines.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
+            downloadFile('ferro-velho-historico.csv', '\uFEFF'+csv, 'text/csv;charset=utf-8');
+            showToast('CSV exportado!', 'success');
+        }
+        function exportBackupJSON() {
+            downloadFile('ferro-velho-backup.json', JSON.stringify({materials, settings, history: ticketHistory, seq: localStorage.getItem('sucata_ticket_seq')||'0', exportedAt: new Date().toISOString()}, null, 2), 'application/json');
+            showToast('Backup exportado! Guarde o arquivo.', 'success');
+        }
+        function importBackupJSON(ev) {
+            const file = ev.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(reader.result);
+                    if (!confirm('Importar backup substitui materiais, configurações e histórico atuais. Continuar?')) return;
+                    if (Array.isArray(data.materials)) { materials = data.materials.map(normalizeMaterial); saveMaterialsToStorage(); }
+                    if (data.settings) { settings = {...settings, ...data.settings}; localStorage.setItem('sucata_settings', JSON.stringify(settings)); loadSettings(); }
+                    if (Array.isArray(data.history)) { ticketHistory = data.history; saveHistoryToStorage(); }
+                    if (data.seq) localStorage.setItem('sucata_ticket_seq', String(data.seq));
+                    renderMaterialsGrid(); renderHistoryTable(); renderDayClosing();
+                    if (materials.length) selectMaterial(materials[0].id);
+                    showToast('Backup importado com sucesso!', 'success');
+                } catch(e) { showToast('Arquivo de backup inválido.', 'warning'); }
+                ev.target.value = '';
+            };
+            reader.readAsText(file);
         }
 
         function formatCurrency(val) {
@@ -1173,7 +1375,7 @@
         }
 
         function openModal(id) {
-            if (id === 'history-modal') renderHistoryTable();
+            if (id === 'history-modal') { renderHistoryTable(); renderDayClosing(); }
             document.getElementById(id).classList.remove('hidden');
         }
 
