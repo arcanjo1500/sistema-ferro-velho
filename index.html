@@ -3,6 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14532d">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Ferro-Velho">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="apple-touch-icon" href="icons/icon.svg">
     <title>Sistema de Pesagem & Romaneio - Depósito de Sucatas</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -136,6 +144,10 @@
                 <button id="sync-status-btn" onclick="syncNow(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Sincronizar com a planilha do Google">
                     <i id="sync-status-icon" class="fa-solid fa-cloud text-slate-400"></i>
                     <span id="sync-status-text" class="hidden md:inline">Planilha: não configurada</span>
+                </button>
+                <button id="install-app-btn" onclick="installApp()" class="hidden bg-brand-600 hover:bg-brand-500 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-2 border border-brand-500" title="Instalar o aplicativo neste aparelho">
+                    <i class="fa-solid fa-download"></i>
+                    <span class="hidden sm:inline">Instalar app</span>
                 </button>
                 <button onclick="openSettings()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Configurações da Impressora">
                     <i class="fa-solid fa-print text-blue-400"></i>
@@ -1637,6 +1649,37 @@
 
         function escapeHtml(str) {
             return String(str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        // ===== PWA: instalável + offline =====
+        let deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('install-app-btn');
+            if (btn) { btn.classList.remove('hidden'); btn.classList.add('flex'); }
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('install-app-btn');
+            if (btn) { btn.classList.add('hidden'); btn.classList.remove('flex'); }
+            showToast('Aplicativo instalado neste aparelho!');
+        });
+        async function installApp() {
+            if (!deferredInstallPrompt) {
+                showToast('No Chrome: menu ⋮ > Instalar aplicativo / Adicionar à tela inicial.');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('install-app-btn');
+            if (btn) { btn.classList.add('hidden'); btn.classList.remove('flex'); }
+        }
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            });
         }
     </script>
 </body>

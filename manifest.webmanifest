@@ -1,0 +1,20 @@
+{
+  "name": "Sistema Ferro-Velho — Pesagem e Romaneios",
+  "short_name": "Ferro-Velho",
+  "description": "Pesagem, romaneios, caixa e sincronização com a planilha do Google.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#14532d",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
