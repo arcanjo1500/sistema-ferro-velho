@@ -87,9 +87,23 @@
         }
 
         /* Touch scale keypad hover state */
-        .key-btn:active {
-            transform: scale(0.96);
+        .key-btn:active { transform: scale(0.96); }
+        /* Tablet / celular: toque confortável, sem zoom ao focar */
+        button { min-height: 44px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        input, select { font-size: 16px; }
+        @media (max-width: 1023px) {
+            main { gap: 1rem !important; }
+            #materials-grid { max-height: 320px; }
         }
+        @media (min-width: 640px) and (max-width: 1023px) {
+            #materials-grid { grid-template-columns: repeat(4, minmax(0,1fr)) !important; }
+            .key-btn { padding-top: .8rem; padding-bottom: .8rem; }
+        }
+        @media (max-width: 480px) {
+            header h1 { font-size: 1rem; }
+            #materials-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; max-height: 260px; }
+        }
+        @media print { @page { margin: 0; } }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
@@ -119,6 +133,10 @@
                     <span class="hidden sm:inline">Histórico</span>
                 </button>
 
+                <button id="sync-status-btn" onclick="syncNow(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Sincronizar com a planilha do Google">
+                    <i id="sync-status-icon" class="fa-solid fa-cloud text-slate-400"></i>
+                    <span id="sync-status-text" class="hidden md:inline">Planilha: não configurada</span>
+                </button>
                 <button onclick="openSettings()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 border border-slate-700" title="Configurações da Impressora">
                     <i class="fa-solid fa-print text-blue-400"></i>
                     <span class="hidden sm:inline">Impressora</span>
@@ -492,7 +510,7 @@
 
     <!-- MODAL 3: CONFIGURAÇÕES DE IMPRESSORA TÉRMICA -->
     <div id="settings-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[92vh] overflow-y-auto">
             <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                 <div class="flex items-center gap-2">
                     <span class="p-2 bg-blue-100 text-blue-700 rounded-lg">
@@ -527,6 +545,23 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Mensagem do Rodapé</label>
                     <input type="text" id="setting-footer-msg" placeholder="Obrigado pela preferência!" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600">
+                </div>
+
+                <div class="border border-emerald-200 bg-emerald-50/60 rounded-xl p-3 space-y-3">
+                    <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-table"></i> Planilha do Google (Apps Script)</p>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">URL do Web App (termina em /exec)</label>
+                        <input type="url" id="setting-apps-script-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Token de sincronização (opcional, igual ao do script)</label>
+                        <input type="password" id="setting-sync-token" placeholder="Deixe vazio se não usar" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-2.5 outline-none focus:border-brand-600 font-mono">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="testSyncConnection()" class="flex-1 bg-white border border-emerald-300 text-emerald-700 font-semibold px-3 py-2 rounded-lg text-xs">Testar conexão</button>
+                        <button type="button" onclick="syncNow(true)" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-2 rounded-lg text-xs">Sincronizar agora</button>
+                    </div>
+                    <p id="sync-settings-status" class="text-[11px] text-slate-500">Sem URL, o sistema funciona só neste aparelho. Com URL, cada romaneio vai pra planilha (fila offline se cair a internet).</p>
                 </div>
 
                 <div>
@@ -607,14 +642,16 @@
                 </div>
             </div>
 
-            <div class="p-3 bg-slate-100 border-t border-slate-200 flex gap-2">
-                <button onclick="closeModal('print-preview-modal')" class="w-1/2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 rounded-lg text-xs">
-                    Voltar
+            <div class="p-3 bg-slate-100 border-t border-slate-200 grid grid-cols-3 gap-2">
+                <button onclick="closeModal('print-preview-modal')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2.5 rounded-lg text-xs">Voltar</button>
+                <button onclick="printBluetooth()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-xs shadow flex items-center justify-center gap-1.5">
+                    <i class="fa-brands fa-bluetooth-b"></i> Bluetooth
                 </button>
-                <button onclick="triggerBrowserPrint()" class="w-1/2 bg-brand-600 hover:bg-brand-700 text-white font-bold py-2 rounded-lg text-xs shadow flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-print"></i> Imprimir Agora
+                <button onclick="triggerBrowserPrint()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-lg text-xs shadow flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-print"></i> Imprimir
                 </button>
             </div>
+            <p class="px-3 pb-3 bg-slate-100 text-[10px] text-slate-500 text-center">Bluetooth 58mm: Android + Chrome. Se falhar, use Imprimir (janela do navegador).</p>
         </div>
     </div>
 
@@ -657,9 +694,13 @@
             companyInfo: 'Av. Industrial, 1000 - Tel: (16) 3333-4444',
             paperWidth: '58mm',
             footerMsg: 'Obrigado por reciclar conosco!',
-            adminPin: '1234'
+            adminPin: '1234',
+            appsScriptUrl: '',
+            syncToken: ''
         };
         let ticketHistory = [];
+        let lastPrintTicket = null;
+        let syncInProgress = false;
 
         // INITIALIZATION
         window.onload = function() {
@@ -677,6 +718,11 @@
             if (materials.length > 0) {
                 selectMaterial(materials[0].id);
             }
+            updateSyncStatus();
+            syncNow(false);
+            setInterval(() => syncNow(false), 60000);
+            window.addEventListener('online', () => syncNow(false));
+            window.addEventListener('offline', updateSyncStatus);
         };
 
         // --- LOCAL STORAGE HELPERS ---
@@ -691,6 +737,9 @@
             document.getElementById('setting-paper-width').value = settings.paperWidth;
             document.getElementById('setting-footer-msg').value = settings.footerMsg;
             document.getElementById('setting-admin-pin').value = settings.adminPin || '1234';
+            document.getElementById('setting-apps-script-url').value = settings.appsScriptUrl || '';
+            document.getElementById('setting-sync-token').value = settings.syncToken || '';
+            updateSyncStatus();
         }
 
         function saveSettings(e) {
@@ -700,11 +749,15 @@
             settings.paperWidth = document.getElementById('setting-paper-width').value;
             settings.footerMsg = document.getElementById('setting-footer-msg').value;
             settings.adminPin = document.getElementById('setting-admin-pin').value.trim() || '1234';
+            settings.appsScriptUrl = document.getElementById('setting-apps-script-url').value.trim();
+            settings.syncToken = document.getElementById('setting-sync-token').value.trim();
 
             localStorage.setItem('sucata_settings', JSON.stringify(settings));
             document.getElementById('header-company-name').textContent = settings.companyName;
             closeModal('settings-modal');
+            updateSyncStatus();
             showToast('Configurações e senha salvas com sucesso!', 'success');
+            syncNow(false);
         }
 
         // --- AUTHENTICATION LOGIC ---
@@ -1133,6 +1186,7 @@
                 saveTicketToHistory(); // imprimir já salva, sem duplicar
             }
             const currentTicketRef = tk;
+            lastPrintTicket = JSON.parse(JSON.stringify(tk));
 
             const receiptContainer = document.getElementById('printable-thermal-receipt');
             const totalWeight = currentTicketRef.items.reduce((s, i) => s + i.weight, 0);
@@ -1230,7 +1284,9 @@
             const seq = (parseInt(localStorage.getItem('sucata_ticket_seq') || '0', 10) || 0) + 1;
             localStorage.setItem('sucata_ticket_seq', String(seq));
             currentTicket.id = String(seq).padStart(6, '0');
+            if (!currentTicket.uid) currentTicket.uid = deviceId() + '-' + currentTicket.id + '-' + Date.now();
             ticketHistory.unshift(JSON.parse(JSON.stringify(currentTicket)));
+            enqueueSync(JSON.parse(JSON.stringify(currentTicket)));
             saveHistoryToStorage();
             currentTicket.saved = true;
             renderHistoryTable();
@@ -1363,6 +1419,177 @@
                 ev.target.value = '';
             };
             reader.readAsText(file);
+        }
+
+
+        // --- SINCRONIZAÇÃO PLANILHA GOOGLE (Apps Script) ---
+        function deviceId() {
+            let id = localStorage.getItem('sucata_device_id');
+            if (!id) { id = 'dev-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('sucata_device_id', id); }
+            return id;
+        }
+        function getSyncQueue() {
+            try { return JSON.parse(localStorage.getItem('sucata_sync_queue') || '[]'); } catch(e) { return []; }
+        }
+        function setSyncQueue(q) { localStorage.setItem('sucata_sync_queue', JSON.stringify(q)); updateSyncStatus(); }
+        function enqueueSync(ticket) {
+            const q = getSyncQueue();
+            if (q.some(x => x.ticket && x.ticket.uid === ticket.uid)) return;
+            q.push({ ticket, attempts: 0, queuedAt: new Date().toISOString() });
+            setSyncQueue(q);
+            syncNow(false);
+        }
+        function updateSyncStatus(msg) {
+            const text = document.getElementById('sync-status-text');
+            const icon = document.getElementById('sync-status-icon');
+            const box = document.getElementById('sync-settings-status');
+            const q = getSyncQueue().length;
+            let label, color = 'text-slate-400';
+            if (!settings.appsScriptUrl) label = 'Planilha: não configurada';
+            else if (!navigator.onLine) { label = 'Offline' + (q ? ' · ' + q + ' na fila' : ''); color = 'text-amber-400'; }
+            else if (syncInProgress) { label = 'Sincronizando...'; color = 'text-blue-400'; }
+            else if (q) { label = q + ' romaneio(s) na fila'; color = 'text-amber-400'; }
+            else { label = 'Planilha sincronizada'; color = 'text-emerald-400'; }
+            if (text) text.textContent = label;
+            if (icon) icon.className = 'fa-solid fa-cloud ' + color;
+            if (box && msg) box.textContent = msg;
+            else if (box && settings.appsScriptUrl) box.textContent = label + (q ? ' — reenvio automático a cada minuto e quando a internet voltar.' : '.');
+        }
+        async function postToAppsScript(payload) {
+            const url = settings.appsScriptUrl;
+            const body = JSON.stringify(payload);
+            try {
+                const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow' });
+                const txt = await resp.text();
+                try { const j = JSON.parse(txt); if (j && j.ok) return { ok: true, confirmed: true, duplicate: !!j.duplicate }; return { ok: false, error: (j && j.error) || 'Resposta inesperada do script' }; }
+                catch(e) { return resp.ok ? { ok: true, confirmed: false } : { ok: false, error: 'HTTP ' + resp.status }; }
+            } catch(e) {
+                // CORS pode bloquear a leitura da resposta; reenvia sem ler (servidor deduplica pelo uid)
+                try { await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }); return { ok: true, confirmed: false }; }
+                catch(e2) { return { ok: false, error: 'Sem conexão' }; }
+            }
+        }
+        async function syncNow(manual) {
+            if (!settings.appsScriptUrl) { if (manual) showToast('Configure a URL do Apps Script nas Configurações (PIN).', 'warning'); updateSyncStatus(); return; }
+            if (syncInProgress) return;
+            let q = getSyncQueue();
+            if (!q.length) { updateSyncStatus(); if (manual) showToast('Tudo sincronizado com a planilha!', 'success'); return; }
+            if (!navigator.onLine) { updateSyncStatus(); if (manual) showToast('Sem internet — ' + q.length + ' romaneio(s) na fila.', 'warning'); return; }
+            syncInProgress = true; updateSyncStatus();
+            let sent = 0;
+            while (q.length) {
+                const item = q[0];
+                const res = await postToAppsScript({ action: 'romaneio', token: settings.syncToken || '', ticket: item.ticket });
+                if (!res.ok) { item.attempts = (item.attempts || 0) + 1; item.lastError = res.error; setSyncQueue(q); break; }
+                q.shift(); sent++; setSyncQueue(q);
+            }
+            syncInProgress = false; updateSyncStatus();
+            if (sent) showToast(sent + ' romaneio(s) enviado(s) pra planilha!', 'success');
+            else if (manual && q.length) showToast('Não deu pra sincronizar agora — fica na fila e reenvia sozinho.', 'warning');
+        }
+        async function testSyncConnection() {
+            const url = document.getElementById('setting-apps-script-url').value.trim();
+            if (!url) { showToast('Cole a URL do Web App primeiro.', 'warning'); return; }
+            settings.appsScriptUrl = url;
+            settings.syncToken = document.getElementById('setting-sync-token').value.trim();
+            updateSyncStatus('Testando conexão...');
+            const res = await postToAppsScript({ action: 'ping', token: settings.syncToken || '' });
+            updateSyncStatus(res.ok ? 'Conexão OK! Salve as configurações pra ativar.' : 'Falhou: ' + res.error + ' — confira URL e implantação (acesso: Qualquer pessoa).');
+            showToast(res.ok ? 'Conexão com a planilha OK!' : 'Conexão falhou — veja o aviso nas configurações.', res.ok ? 'success' : 'warning');
+        }
+
+        // --- IMPRESSÃO BLUETOOTH ESC/POS (58mm/80mm) ---
+        const BT_PRINTER_SERVICES = [
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            '0000ff00-0000-1000-8000-00805f9b34fb',
+            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+            '0000ffe0-0000-1000-8000-00805f9b34fb',
+            '0000fee7-0000-1000-8000-00805f9b34fb'
+        ];
+        let btCharacteristic = null;
+        function escposBytes(tk) {
+            const cols = settings.paperWidth === '80mm' ? 48 : 32;
+            const clean = (v) => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7E]/g, '');
+            const line = (a, b) => { a = clean(a); b = clean(b); const sp = Math.max(1, cols - a.length - b.length); return a + ' '.repeat(sp) + b; };
+            const center = (v) => { v = clean(v); const pad = Math.max(0, Math.floor((cols - v.length) / 2)); return ' '.repeat(pad) + v; };
+            const sep = '-'.repeat(cols);
+            const totalW = tk.items.reduce((s, i) => s + i.weight, 0);
+            const totalP = tk.items.reduce((s, i) => s + i.subtotal, 0);
+            let out = [];
+            const push = (arr) => out.push(...arr);
+            const txt = (v) => push([...new TextEncoder().encode(clean(v) + '\n')]);
+            push([0x1B, 0x40]);                       // init
+            push([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01]); // centro + negrito
+            txt(settings.companyName.toUpperCase());
+            push([0x1B, 0x45, 0x00]);
+            if (settings.companyInfo) txt(settings.companyInfo);
+            txt(sep);
+            push([0x1B, 0x45, 0x01]); txt('COMPROVANTE DE ' + tk.type); push([0x1B, 0x45, 0x00]);
+            txt('TICKET #' + tk.id);
+            txt(tk.date || new Date().toLocaleString('pt-BR'));
+            push([0x1B, 0x61, 0x00]);                // esquerda
+            txt(sep);
+            txt('CLIENTE: ' + (tk.client || '-'));
+            txt('VEICULO: ' + String(tk.vehicle || '-').toUpperCase());
+            txt(sep);
+            tk.items.forEach(i => {
+                txt(i.materialName + (i.impurityPct ? ' (-' + i.impurityPct + '%)' : ''));
+                txt(line('  ' + i.weight.toFixed(3) + 'kg x ' + i.pricePerKg.toFixed(2), i.subtotal.toFixed(2)));
+            });
+            txt(sep);
+            txt(line('PESO TOTAL', totalW.toFixed(3) + ' kg'));
+            push([0x1B, 0x45, 0x01]);
+            txt(line('VALOR TOTAL', formatCurrency(totalP).replace(/\u00a0/g, ' ')));
+            push([0x1B, 0x45, 0x00]);
+            if (tk.paymentMethod) txt(line('PAGAMENTO', tk.paymentMethod));
+            if (tk.paymentReceived) { txt(line('RECEBIDO', formatCurrency(tk.paymentReceived).replace(/\u00a0/g, ' '))); txt(line('TROCO', formatCurrency(tk.change || 0).replace(/\u00a0/g, ' '))); }
+            txt(sep);
+            push([0x1B, 0x61, 0x01]);
+            txt(settings.footerMsg || '');
+            push([0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x42, 0x00]); // avanço + corte parcial
+            return new Uint8Array(out);
+        }
+        async function printBluetooth() {
+            const tk = lastPrintTicket || currentTicket;
+            if (!tk || !tk.items.length) { showToast('Nenhum romaneio pra imprimir.', 'warning'); return; }
+            if (!navigator.bluetooth) {
+                showToast('Este navegador não suporta Bluetooth — abrindo impressão normal.', 'warning');
+                triggerBrowserPrint(); return;
+            }
+            try {
+                if (!btCharacteristic) {
+                    showToast('Escolha a impressora Bluetooth...', 'info');
+                    const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_PRINTER_SERVICES });
+                    const server = await device.gatt.connect();
+                    device.addEventListener('gattserverdisconnected', () => { btCharacteristic = null; });
+                    outer:
+                    for (const svcUuid of BT_PRINTER_SERVICES) {
+                        try {
+                            const svc = await server.getPrimaryService(svcUuid);
+                            const chars = await svc.getCharacteristics();
+                            for (const c of chars) {
+                                if (c.properties.write || c.properties.writeWithoutResponse) { btCharacteristic = c; break outer; }
+                            }
+                        } catch(e) { /* serviço não existe nesta impressora */ }
+                    }
+                    if (!btCharacteristic) throw new Error('Nenhum canal de impressão encontrado nesta impressora.');
+                }
+                const bytes = escposBytes(tk);
+                const CHUNK = 100;
+                for (let i = 0; i < bytes.length; i += CHUNK) {
+                    const part = bytes.slice(i, i + CHUNK);
+                    if (btCharacteristic.properties.writeWithoutResponse && btCharacteristic.writeValueWithoutResponse) await btCharacteristic.writeValueWithoutResponse(part);
+                    else await btCharacteristic.writeValue(part);
+                    await new Promise(r => setTimeout(r, 30));
+                }
+                showToast('Impresso via Bluetooth!', 'success');
+            } catch(e) {
+                btCharacteristic = null;
+                if (e && e.name === 'NotFoundError') { showToast('Nenhuma impressora selecionada.', 'warning'); return; }
+                showToast('Bluetooth falhou (' + (e.message || e) + ') — abrindo impressão normal.', 'warning');
+                triggerBrowserPrint();
+            }
         }
 
         function formatCurrency(val) {
