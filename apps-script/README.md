@@ -35,6 +35,24 @@ reenvia sozinho quando voltar — sem duplicar.
 4. **Salvar Configurações**. Pronto: o topo do app mostra
    **"Planilha sincronizada"** e cada romaneio novo cai na planilha.
 
+## Painel (dashboard)
+A função **setup** já cria a aba **Painel** como primeira aba: compras,
+vendas, resultado, romaneios e kg de **hoje e do mês**, saldo atual do
+caixa, Pix x Dinheiro no mês, tabela e gráfico dos **últimos 7 dias**,
+**kg e valor por material** (mês e total), **top 5 materiais** e gráficos
+de barras/pizza. Tudo é fórmula sobre Romaneios/Itens/Caixa — **atualiza
+sozinho** a cada romaneio, não precisa rodar nada de novo.
+
+Se a planilha já estava funcionando e você só quer o painel: cole o
+**Codigo.gs** novo no editor, salve e execute a função **setupPainel**
+uma vez. Depois, pra o envio continuar valendo, **Implantar → Gerenciar
+implantações → editar (lápis) → Versão: Nova versão → Implantar**
+(a URL `/exec` continua a mesma, não precisa mexer no app).
+
+Material novo cadastrado no app não entra sozinho na tabela "Por
+material": acrescente uma linha na aba Painel com o nome igual ao do app
+e copie as fórmulas da linha de cima.
+
 ## Token (opcional, recomendado)
 Sem token, qualquer pessoa que descobrir a URL pode enviar dados falsos.
 Para proteger:
